@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<title>스플랜더 온라인</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f3ee;--fg:#222;--pn:#fff;--bd:#d8d2c6;--ac:#7a4bd1;--mu:#777}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b1a1f;--fg:#eee;--pn:#27252d;--bd:#3c3944;--mu:#999}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b1a1f;--fg:#eee;--pn:#27252d;--bd:#3c3944;--mu:#999}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+#app{max-width:980px;margin:0 auto;padding:10px}
+h1{font-size:20px;margin:6px 0}h3{margin:8px 0 4px;font-size:14px;color:var(--mu)}
+.pn{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:8px}
+button,input{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--pn);color:var(--fg)}
+button{cursor:pointer}button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lv{display:flex;gap:6px;align-items:center;margin-bottom:6px;overflow-x:auto}
+.card{width:68px;height:88px;border:2px solid var(--bd);border-radius:8px;padding:4px;background:var(--pn);cursor:pointer;flex:none;display:flex;flex-direction:column;justify-content:space-between}
+.card.sel{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.card.empty{opacity:.2;cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center}.p{font-weight:700;font-size:18px}
+.b{width:18px;height:18px;border-radius:50%;border:1px solid #8886}
+.cost{display:flex;flex-wrap:wrap;gap:2px}.cost i{width:18px;height:18px;border-radius:50%;font:700 11px/18px sans-serif;text-align:center;font-style:normal;border:1px solid #8886}
+.deck{width:68px;height:88px;border-radius:8px;border:2px dashed var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;flex:none;color:var(--mu)}
+.tk{width:46px;height:46px;border-radius:50%;border:3px solid #8887;font:700 16px/40px sans-serif;text-align:center;cursor:pointer;position:relative;user-select:none}
+.tk.s{outline:3px solid var(--ac);outline-offset:2px}.tk.sm{width:26px;height:26px;font-size:12px;line-height:20px;border-width:2px;cursor:default}
+.tk.d{cursor:pointer;outline:2px dashed #e33}
+.nob{width:60px;height:60px;border:2px solid #b8962e;border-radius:8px;padding:3px;font-size:11px;display:flex;flex-direction:column;align-items:center;flex:none}
+.pl.cur{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.mu{color:var(--mu);font-size:13px}.log{max-height:90px;overflow:auto;font-size:13px}
+.me{border-color:var(--ac)}
+</style></head><body><div id="app">불러오는 중…</div>
+<script>
+const C=['w','u','g','r','k'],NM={w:'다이아',u:'사파이어',g:'에메랄드',r:'루비',k:'오닉스',y:'황금'};
+const HX={w:'#f3f3f3',u:'#2f6fe0',g:'#1fa65a',r:'#d93a3a',k:'#333',y:'#e8b923'};
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function shuf(a,R=Math.random){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// 카드/귀족은 고정 시드로 생성 → 모든 접속자가 동일
+const R0=rng(20240607),CARDS=[],NOBLES=[];
+[[1,8],[2,6],[3,4]].forEach(([l,n])=>C.forEach(b=>{for(let i=0;i<n;i++){
+  const k=l==1?(R0()<.5?2:3):3,cs=shuf(C.filter(x=>x!=b),R0).slice(0,k),c={};cs.forEach(x=>c[x]=1);
+  let tot=l==1?3+Math.floor(R0()*3):l==2?5+Math.floor(R0()*4):8+Math.floor(R0()*3);
+  for(let t=k;t<tot;t++){const x=cs[Math.floor(R0()*k)];if(c[x]<7)c[x]++;}
+  const p=l==1?(R0()<.15?1:0):l==2?1+Math.floor(R0()*3):3+Math.floor(R0()*3);
+  CARDS.push({id:CARDS.length,l,b,p,c});}}));
+for(let i=0;i<10;i++){const q={};if(i<5){shuf(C,R0).slice(0,2).forEach(x=>q[x]=4)}else shuf(C,R0).slice(0,3).forEach(x=>q[x]=3);NOBLES.push(q)}
+const bonus=p=>{const b={w:0,u:0,g:0,r:0,k:0};p.c.forEach(i=>b[CARDS[i].b]++);return b};
+const pts=p=>p.c.reduce((a,i)=>a+CARDS[i].p,0)+3*p.n.length;
+const tot=p=>Object.values(p.t).reduce((a,b)=>a+b,0);
+const need=(p,c)=>{const b=bonus(p);return C.reduce((a,x)=>a+Math.max(0,(c.c[x]||0)-b[x]-p.t[x]),0)};
+const canBuy=(p,id)=>need(p,CARDS[id])<=p.t.y;
+const cl=o=>JSON.parse(JSON.stringify(o));
+let code='',pid='',myName='',S=null,sel=[],F=null,pend=null,err='',peer=null,conns=[],hostConn=null,isHost=false;
+try{pid=localStorage.getItem('spl_pid')||'';myName=localStorage.getItem('spl_name')||''}catch(e){}
+if(!pid){pid=Math.random().toString(36).slice(2,10);try{localStorage.setItem('spl_pid',pid)}catch(e){}}
+const gen=()=>Math.random().toString(36).slice(2,6).toUpperCase();
+function onState(n){if(S&&n.turn!==S.turn){F=null;sel=[]}S=n;if(!pend)render()}
+function setS(s){S=s;if(isHost){try{localStorage.setItem('spl_h_'+code,JSON.stringify(s))}catch(e){}conns.forEach(c=>c.open&&c.send({t:'s',s}))}}
+function save(s){if(isHost){setS(s);render()}else if(hostConn&&hostConn.open)hostConn.send({t:'s',s});else{err='호스트와 연결이 끊겼습니다';render()}}
+function startHost(c,st){code=c;location.hash=c;peer&&peer.destroy();peer=new Peer('spl-'+c);
+ peer.on('open',()=>{isHost=true;conns=[];S=st||{st:'lobby',P:[{id:pid,name:myName}],log:[]};setS(S);render()});
+ peer.on('error',e=>{if(e.type==='unavailable-id'&&!st)startHost(gen());else{err='연결 오류: '+e.type;render()}});
+ peer.on('connection',cn=>{conns.push(cn);
+  cn.on('close',()=>{conns=conns.filter(x=>x!==cn)});
+  cn.on('data',d=>{if(!S)return;
+   if(d.t==='join'){if(!S.P.some(p=>p.id===d.id)){if(S.st==='lobby'&&S.P.length<4){S.P.push({id:d.id,name:d.name});setS(S)}else{cn.send({t:'x'});return}}
+    cn.send({t:'s',s:S});render()}
+   else if(d.t==='s'){setS(d.s);render()}})})}
+function join(c){code=c;peer&&peer.destroy();peer=new Peer();
+ peer.on('open',()=>{hostConn=peer.connect('spl-'+c,{reliable:true});
+  hostConn.on('open',()=>hostConn.send({t:'join',id:pid,name:myName}));
+  hostConn.on('data',d=>{if(d.t==='s')onState(d.s);else if(d.t==='x'){err='참가할 수 없는 방입니다';S=null;code='';render()}});
+  hostConn.on('close',()=>{err='호스트와 연결이 끊겼습니다. 새로고침해서 다시 접속해 보세요';render()})});
+ peer.on('error',e=>{err=e.type==='peer-unavailable'?'방을 찾을 수 없습니다 (방장이 접속 중이어야 합니다)':'연결 오류: '+e.type;if(!S)code='';render()})}
+const me=s=>s&&s.P.find(p=>p.id===pid);
+const tkH=(c,n,cls='',extra='')=>`<div class="tk ${cls}" ${extra} style="background:${HX[c]};color:${c=='w'||c=='y'?'#000':'#fff'}">${n}</div>`;
+function cardH(id,src,lv){if(id<0)return'<div class="card empty"></div>';const c=CARDS[id];
+ return `<div class="card ${F&&F.id==id?'sel':''}" data-id="${id}" data-src="${src}" data-lv="${lv}"><div class="top"><span class="p">${c.p||''}</span><span class="b" style="background:${HX[c.b]}"></span></div><div class="cost">${C.filter(x=>c.c[x]).map(x=>`<i style="background:${HX[x]};color:${x=='w'?'#000':'#fff'}">${c.c[x]}</i>`).join('')}</div></div>`}
+function reqH(q){return C.filter(x=>q[x]).map(x=>`<span style="color:${x=='w'?'#999':HX[x]}">●${q[x]}</span>`).join(' ')}
+
+function render(){
+ const A=document.getElementById('app');
+ if(!window.Peer){A.innerHTML='<h1>스플랜더 온라인</h1><div class="pn">연결 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.</div>';return}
+ if(!S){A.innerHTML=`<h1>💎 스플랜더 온라인</h1><div class="pn"><div class="row"><input id="nm" placeholder="내 이름" value="${esc(myName)}" maxlength="10"></div>
+ <div class="row" style="margin-top:8px"><button class="pri" data-a="create">새 게임 만들기</button></div>
+ <div class="row" style="margin-top:8px"><input id="cd" placeholder="방 코드" value="${esc(code)}" maxlength="6" style="width:110px;text-transform:uppercase"><button data-a="join">참가</button></div>
+ <p class="mu">게임을 만들면 친구에게 보낼 주소가 생깁니다. 로그인 없이 누구나 접속할 수 있습니다.</p>${err?`<p style="color:#d33">${esc(err)}</p>`:''}</div>`;return}
+ const m=me(S);
+ if(S.st==='lobby'){A.innerHTML=`<h1>대기실 · 방 코드 <b>${code}</b></h1><div class="pn">${S.P.map(p=>`<div>👤 ${esc(p.name)}${p.id===S.P[0].id?' (방장)':''}</div>`).join('')}
+ <p class="mu">아래 주소를 친구에게 보내세요 (2~4명). 방장이 탭을 닫으면 게임이 중단됩니다.</p><input readonly value="${esc(location.href)}" style="width:100%;margin-bottom:6px" onclick="this.select()">
+ ${S.P[0].id===pid?`<button class="pri" data-a="start" ${S.P.length<2?'disabled':''}>게임 시작</button>`:'<span class="mu">방장이 시작하길 기다리는 중…</span>'}</div>`;return}
+ const cur=S.P[S.turn],mine=cur.id===pid&&S.st==='play'&&!pend;
+ let h=`<div class="row" style="justify-content:space-between"><h1>💎 스플랜더 <span class="mu">방 ${code}</span></h1><span class="mu">목표 15점</span></div>`;
+ if(S.st==='end'){const r=S.P.slice().sort((a,b)=>pts(b)-pts(a)||a.c.length-b.c.length);
+  h+=`<div class="pn" style="border-color:gold"><h3>🏆 게임 종료</h3>${r.map((p,i)=>`<div>${i+1}. ${esc(p.name)} — ${pts(p)}점 (카드 ${p.c.length}장)</div>`).join('')}<button data-a="again" style="margin-top:6px">새 게임(같은 멤버)</button></div>`}
+ else h+=`<div class="pn" style="border-color:var(--ac)"><b>${mine?'👉 내 차례입니다':esc(cur.name)+'님의 차례'}</b>${S.endT?' <span style="color:#d33">· 마지막 라운드!</span>':''}${err?` <span style="color:#d33">${esc(err)}</span>`:''}</div>`;
+ h+='<div class="pn"><h3>귀족 (3점)</h3><div class="row">'+S.nob.map(i=>`<div class="nob">🎩<span>${reqH(NOBLES[i])}</span></div>`).join('')+'</div></div><div class="pn">';
+ for(let l=2;l>=0;l--){h+=`<div class="lv"><div class="deck">Lv${l+1}<br>덱 ${S.deck[l].length}${mine&&S.deck[l].length&&m.r.length<3?`<button data-a="rdeck" data-lv="${l}" style="padding:2px 6px;font-size:12px">예약</button>`:''}</div>${S.board[l].map(id=>cardH(id,'b',l)).join('')}</div>`}
+ h+='</div><div class="pn"><h3>은행 토큰 (클릭해서 선택)</h3><div class="row">'+[...C,'y'].map(c=>tkH(c,S.bank[c],sel.filter(x=>x==c).length?'s':'',c=='y'?'':`data-t="${c}"`)).join('')+'</div>';
+ if(mine){h+=`<div class="row" style="margin-top:6px"><button class="pri" data-a="take" ${sel.length?'':'disabled'}>선택한 보석 가져오기 (${sel.map(c=>NM[c]).join(', ')||'-'})</button><button data-a="clr">선택 해제</button></div>`}
+ h+='</div>';
+ if(mine&&F){const ok=canBuy(m,F.id);h+=`<div class="pn row"><b>선택 카드:</b> ${cardH(F.id,'x',0).replace('data-id','data-x')}<button class="pri" data-a="buy" ${ok?'':'disabled'}>구매</button>${F.src==='b'?`<button data-a="res" ${m.r.length<3?'':'disabled'}>예약(+황금)</button>`:''}</div>`}
+ if(pend){h+=`<div class="pn" style="border-color:#e33"><b>토큰이 ${tot(me(pend))}개입니다. 10개가 될 때까지 아래 내 토큰(점선)을 눌러 반납하세요.</b></div>`}
+ h+='<h3>플레이어</h3>';
+ S.P.forEach((p,i)=>{const isMe=p.id===pid,b=bonus(p),P=isMe&&pend?me(pend):p;
+  h+=`<div class="pn pl ${i==S.turn&&S.st=='play'?'cur':''} ${isMe?'me':''}"><div class="row" style="justify-content:space-between"><b>${esc(p.name)}${isMe?' (나)':''}</b><b>${pts(p)}점</b></div>
+  <div class="row">${[...C,'y'].map(c=>tkH(c,P.t[c],'sm'+(isMe&&pend&&P.t[c]?' d':''),isMe&&pend?`data-d="${c}"`:'')).join('')}<span class="mu">보너스</span>${C.map(c=>tkH(c,b[c],'sm')).join('')}</div>
+  <div class="mu">카드 ${p.c.length}장 · 귀족 ${p.n.length} · 예약 ${p.r.length}장</div>
+  ${isMe&&p.r.length?`<div class="row">${p.r.map(id=>cardH(id,'r',0)).join('')}</div>`:''}</div>`});
+ h+=`<div class="pn log"><h3>기록</h3>${S.log.slice(-8).reverse().map(x=>`<div>${esc(x)}</div>`).join('')}</div>`;
+ A.innerHTML=h}
+
+function commit(s,msg){ // 턴 종료 처리
+ const p=me(s);s.log.push(p.name+': '+msg);
+ const b=bonus(p);const k=s.nob.find(i=>C.every(x=>b[x]>=(NOBLES[i][x]||0)));
+ if(k!=null){s.nob=s.nob.filter(i=>i!==k);p.n.push(k);s.log.push(`🎩 ${p.name}에게 귀족이 방문했습니다!`)}
+ if(pts(p)>=15)s.endT=true;
+ s.turn=(s.turn+1)%s.P.length;
+ if(s.endT&&s.turn===0){s.st='end';s.log.push('게임 종료!')}
+ sel=[];F=null;pend=null;err='';S=s;render();save(s)}
+function finish(s,msg){const p=me(s);if(tot(p)>10){pend=s;pend._m=msg;render()}else commit(s,msg)}
+function refill(s,l,i){s.board[l][i]=s.deck[l].length?s.deck[l].shift():-1}
+function act(a,el){
+ err='';
+ if(a==='create'||a==='join'){
+  myName=(document.getElementById('nm')?.value||'').trim()||'플레이어';try{localStorage.setItem('spl_name',myName)}catch(e){}
+  if(a==='create'){startHost(gen());return}
+  code=(document.getElementById('cd').value||'').trim().toUpperCase();if(!code)return;join(code);return}
+ if(a==='start'||a==='again'){const old=S.P,n=old.length,per=n==2?4:n==3?5:7;
+  const decks=[1,2,3].map(l=>shuf(CARDS.filter(c=>c.l==l).map(c=>c.id)));
+  const board=decks.map(d=>d.splice(0,4));
+  const s={st:'play',turn:0,endT:false,log:['게임 시작!'],deck:decks,board,nob:shuf([...Array(10).keys()]).slice(0,n+1),
+   bank:{w:per,u:per,g:per,r:per,k:per,y:5},P:shuf(old).map(p=>({id:p.id,name:p.name,t:{w:0,u:0,g:0,r:0,k:0,y:0},c:[],r:[],n:[]}))};
+  save(s);return}
+ const cur=S&&S.P[S.turn];if(!cur||cur.id!==pid)return;
+ if(a==='clr'){sel=[];render();return}
+ const s=cl(S),p=me(s);
+ if(a==='take'){const n=sel.length,u=[...new Set(sel)];
+  if(n==2&&u.length==1){if(S.bank[sel[0]]<4){err='같은 색 2개는 4개 이상 남아 있어야 합니다';return render()}}
+  else{const avail=C.filter(c=>S.bank[c]>0).length;if(u.length!=n||(n<3&&n<Math.min(3,avail))){err='서로 다른 색 3개를 선택하세요';return render()}}
+  sel.forEach(c=>{s.bank[c]--;p.t[c]++});finish(s,'보석 '+sel.map(c=>NM[c]).join(', ')+' 획득');return}
+ if(a==='buy'||a==='res'){const id=F.id,c=CARDS[id];
+  if(a==='buy'){if(!canBuy(S.P[S.turn],id))return;const b=bonus(p);
+   C.forEach(x=>{const d=Math.max(0,(c.c[x]||0)-b[x]),u=Math.min(d,p.t[x]);p.t[x]-=u;s.bank[x]+=u;const sh=d-u;p.t.y-=sh;s.bank.y+=sh});
+   if(F.src==='r')p.r=p.r.filter(i=>i!==id);else{const l=c.l-1,i=s.board[l].indexOf(id);refill(s,l,i)}
+   p.c.push(id);finish(s,`Lv${c.l} 카드 구매 (${c.p}점)`)}
+  else{if(p.r.length>=3)return;const l=c.l-1,i=s.board[l].indexOf(id);refill(s,l,i);p.r.push(id);if(s.bank.y>0){s.bank.y--;p.t.y++}finish(s,`Lv${c.l} 카드 예약`)}return}
+ if(a==='rdeck'){const l=+el.dataset.lv;if(p.r.length>=3||!s.deck[l].length)return;p.r.push(s.deck[l].shift());if(s.bank.y>0){s.bank.y--;p.t.y++}finish(s,`Lv${l+1} 덱 카드 예약`)}}
+document.addEventListener('click',e=>{
+ const d=e.target.closest('[data-d]');
+ if(d&&pend){const p=me(pend),c=d.dataset.d;if(p.t[c]>0){p.t[c]--;pend.bank[c]++;if(tot(p)<=10){const m=pend._m,s=pend;delete s._m;commit(s,m)}else render()}return}
+ const a=e.target.closest('[data-a]');if(a){act(a.dataset.a,a);return}
+ if(!S||S.st!=='play'||S.P[S.turn].id!==pid||pend)return;
+ const t=e.target.closest('[data-t]');
+ if(t){const c=t.dataset.t,n=sel.filter(x=>x==c).length;
+  if(n&&sel.length==1)sel=[c,c];else if(n)sel=sel.filter(x=>x!=c);else if(sel.length<3&&new Set(sel).size==sel.length&&S.bank[c]>0)sel.push(c);else if(sel.length==2&&sel[0]==sel[1])sel=[c];
+  F=null;render();return}
+ const k=e.target.closest('[data-id]');
+ if(k){F={id:+k.dataset.id,src:k.dataset.src};sel=[];render()}});
+render();
+if(window.Peer){const h=location.hash.replace('#','').toUpperCase();
+ if(h){code=h;let st=null;try{st=JSON.parse(localStorage.getItem('spl_h_'+h))}catch(e){}
+  if(st&&st.P&&st.P.some(p=>p.id===pid))startHost(h,st);else if(myName)join(h);else render()}}
+</script></body></html>
